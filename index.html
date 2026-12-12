@@ -518,7 +518,7 @@ const RULES=[
 ["Every telegram is dated. Check its date against today's. An URGENT telegram arrives the day it is sent.","Каждая телеграмма датирована. Сверяйте её дату с сегодняшней. Срочная телеграмма приходит в день отправки."]];
 
 // the build players are on, shown in the corner of the title screen. 0.x while the game is in open beta; 1.0 when it is finished
-const VERSION='0.5.5';
+const VERSION='0.5.6';
 function ruPl(n,a,b,c){const m=n%10,h=n%100;return m===1&&h!==11?a:m>=2&&m<=4&&(h<12||h>14)?b:c}
 // a split sentence names the camp right after its total: "12 years in Vorkuta. 2 for… 10 for…" (the owner's call)
 const splitCamp=(t,camp)=>{const i=t.indexOf('.');return i<0?t+' '+camp:t.slice(0,i)+' '+camp+t.slice(i)};
@@ -8598,34 +8598,52 @@ const _ppFileState=fileState;fileState=function(){const r=_ppFileState.apply(thi
 // A long Soviet drawing pencil, dark green, its name stamped in gold: КОНСТРУКТОР (the lettering on the object stays Russian,
 // like the poster's). Drawn small on a canvas and shown scaled up without smoothing, so its pixels are chunky like the portraits'.
 // Without its lead (a broken one) the point is gone until it sharpens
-function penArt(lead,len){const k=4,W0=128*k,H0=12*k,c=document.createElement('canvas');c.width=W0;c.height=H0;const x=c.getContext('2d');
-  const B=20*k,cy=H0/2,top=1*k,bot=11*k;
-  // the sharpened wood: a cone, lit from above
-  const wg=x.createLinearGradient(0,top,0,bot);wg.addColorStop(0,'#f1d7ab');wg.addColorStop(.5,'#e3c18e');wg.addColorStop(1,'#b8915c');
-  x.fillStyle=wg;x.beginPath();x.moveTo(6*k,cy);x.lineTo(B,top);x.lineTo(B,bot);x.closePath();x.fill();
-  if(lead){x.fillStyle='#2b2b31';x.beginPath();x.moveTo(1*k,cy);x.lineTo(7.4*k,cy-1.7*k);x.lineTo(7.4*k,cy+1.7*k);x.closePath();x.fill()}
-  // the hexagonal body: three faces of green, the top lit, the bottom in shade; the paint's scalloped edge by the wood
-  const faces=[['#f2b632',top,3*k],['#e09a1c',top+3*k,4*k],['#b8760f',top+7*k,3*k]];
-  faces.forEach(([c0,y,h])=>{x.fillStyle=c0;x.fillRect(B,y,W0-B-4*k,h)});
-  x.fillStyle='rgba(255,255,255,.18)';x.fillRect(B,top,W0-B-4*k,.6*k);
-  x.fillStyle='#e09a1c';for(let y=top;y<bot;y+=2*k){x.beginPath();x.arc(B,y+k,k,Math.PI/2,Math.PI*1.5);x.fill()}
+// Since 6 Dec 2026 in true pixels, like the telegram blank (owner: "should we remodel this pencil too in our style?", shown
+// BLENDER's mock-up, "Yes, push and pass"; the Team Board's row, assets/mockups/pencil_pixel_mock.* on models/props): drawn at
+// its true 128 x 12, one canvas pixel a pixel, flat bands and hard steps where it had been drawn four times over with gradients
+// and the name in Russo One; the name and the hardness in a 3 x 5 pixel font of its own (no font draws Cyrillic cleanly at five
+// dots), still Russian in both languages. Shown at exactly twice its size without smoothing (.pp-art, --pw), so every pixel is
+// the same size, the phone's too
+const PEN_GLYPH={ // 3 x 5 glyphs (М 5 wide), rows top to bottom
+  'К':['1.1','1.1','11.','1.1','1.1'],'О':['.1.','1.1','1.1','1.1','.1.'],'Н':['1.1','1.1','111','1.1','1.1'],
+  'С':['.11','1..','1..','1..','.11'],'Т':['111','.1.','.1.','.1.','.1.'],'Р':['11.','1.1','11.','1..','1..'],
+  'У':['1.1','1.1','.11','..1','11.'],'М':['1...1','11.11','1.1.1','1...1','1...1']};
+function penWord(x,t,x0,y0,col){x.fillStyle=col;let cx=x0;for(const ch of t){const g=PEN_GLYPH[ch];
+  g.forEach((r,j)=>{for(let i=0;i<r.length;i++)if(r[i]==='1')x.fillRect(cx+i,y0+j,1,1)});cx+=g[0].length+1}}
+function penArt(lead,len){const W0=128,H0=12,c=document.createElement('canvas');c.width=W0;c.height=H0;const x=c.getContext('2d');
+  const B=20,top=1,bot=11;
+  // the faces: the top lit (2 rows, its first a shade lighter), the middle that carries the name (5), the bottom in shade (3)
+  const face=y=>y<=2?'top':y<=7?'mid':'bot';
+  const BODY={top:'#f2b632',mid:'#e09a1c',bot:'#b8760f'},WOOD={top:'#f1d7ab',mid:'#e3c18e',bot:'#b8915c'};
+  // the sharpened wood and the lead: the old drawing's two triangles, a pixel filled where its centre lies inside (hard edges);
+  // without its lead (a broken one) the point is gone until it sharpens
+  const tri=(x0,x1,hh,i,y)=>{const cx=i+.5,cy=y+.5;return cx>=x0&&cx<=x1&&Math.abs(cy-6)<=(cx-x0)/(x1-x0)*hh};
+  for(let i=0;i<B;i++)for(let y=top;y<bot;y++){
+    if(lead&&tri(1,7.4,1.7,i,y)&&i<7){x.fillStyle='#2b2b31';x.fillRect(i,y,1,1)}
+    else if(tri(6,B,5,i,y)){x.fillStyle=WOOD[face(y)];x.fillRect(i,y,1,1)}}
+  // the body, the top row's highlight, and the paint's scalloped edge on the wood, a pixel every other row
+  for(let y=top;y<bot;y++){x.fillStyle=BODY[face(y)];x.fillRect(B,y,W0-B-4,1)}
+  x.fillStyle='#f8cb63';x.fillRect(B,top,W0-B-4,1);
+  for(let y=top;y<bot;y+=2){x.fillStyle=BODY[face(y)];x.fillRect(B-1,y,1,1)}
   // the end, cut flat, the wood showing
-  x.fillStyle='#e3c18e';x.fillRect(W0-4*k,top,2.5*k,bot-top);x.fillStyle='#c9a26b';x.fillRect(W0-1.5*k,top+k,1.2*k,bot-top-2*k);
-  // the name, stamped in gold on the middle face
-  x.fillStyle='#2a1d10';x.font=`${Math.round(3.1*k)}px "Russo One",sans-serif`;x.textBaseline='middle';x.fillText('КОНСТРУКТОР',B+16*k,top+5*k);
-  // and its hardness, ТМ (medium), near the end, as stamped on the real ones
-  x.fillText('ТМ',W0-16*k,top+5*k);
+  x.fillStyle='#e3c18e';x.fillRect(W0-4,top,2,bot-top);x.fillStyle='#c9a26b';x.fillRect(W0-2,top+1,1,bot-top-2);
+  // the name and its hardness, ТМ (medium), stamped on the middle face as on the real ones
+  penWord(x,'КОНСТРУКТОР',B+14,3,'#2a1d10');penWord(x,'ТМ',W0-17,3,'#2a1d10');
   // a shorter pencil (the pencil wears down): sharpened away from the point's side, so the point and the far end stay and the
   // name loses its first letters, as on a real stub
-  if(len&&len<1){const W2=Math.round(W0*len/k)*k,tip=B+k,c2=document.createElement('canvas');c2.width=W2;c2.height=H0;const y=c2.getContext('2d');
+  if(len&&len<1){const W2=Math.round(W0*len),tip=B+1,c2=document.createElement('canvas');c2.width=W2;c2.height=H0;const y=c2.getContext('2d');
     y.drawImage(c,W0-(W2-tip),0,W2-tip,H0,tip,0,W2-tip,H0);y.drawImage(c,0,0,tip,H0,0,0,tip,H0);return c2.toDataURL()}
   return c.toDataURL()}
+// a picture's soft edges made hard: each pixel wholly there or not (for a pencil drawn with paths, the full game's stub)
+function penHard(c){const x=c.getContext('2d'),d=x.getImageData(0,0,c.width,c.height),a=d.data;for(let i=3;i<a.length;i+=4)a[i]=a[i]<110?0:255;x.putImageData(d,0,0);return c}
+// the picture's width in its own pixels (the whole pencil 128; a shorter one as penArt cuts it; another pencil's its own)
+const penW=(X,len)=>X?(X.w||Math.max(8,Math.round(128*len))):len&&len<1?Math.round(128*len):128;
 const PEN_ART={};
 // today's length: whole on the first pencil day (and wherever the developer panel starts the days late), then PEN_LEN's
 const penLen=()=>PEN_LEN[Math.max(1,penNth())-1]||1;
 // (penArtX: another pencil's own picture and length, p8sb's stub)
 function penArtSet(b){const X=typeof penArtX==='function'?penArtX():null,len=X?X.len:penLen(),k=X?X.k:len+(PEN.broken?'x':'');if(!PEN_ART[k])PEN_ART[k]=X?X.art():penArt(!PEN.broken,len);
-  const im=b.querySelector('.pp-art');if(im){if(im.dataset.k!==k){im.dataset.k=k;im.src=PEN_ART[k]}b.style.setProperty('--pl',String(len))}}
+  const im=b.querySelector('.pp-art');if(im){if(im.dataset.k!==k){im.dataset.k=k;im.src=PEN_ART[k]}b.style.setProperty('--pl',String(len));b.style.setProperty('--pw',String(penW(X,len)))}}
 // ---------- the pencil is gone (Lore Bible, "the words"): from the first day after the pencil days a few shavings lie where it
 // lay, and the line is said once, when that day's first telegram is on the desk ----------
 function penShavArt(){const k=4,c=document.createElement('canvas');c.width=40*k;c.height=12*k;const x=c.getContext('2d'),q=mulberry32(19);
@@ -8789,7 +8807,10 @@ const _ppGvPlan=gvPlan;gvPlan=function(){PROOF=penDays();const r=_ppGvPlan.apply
 // a rulebook link on every pencil day that can have one (owner, 6 Nov 2026: the player should link to the rulebook too, not only
 // the case file): a day whose parrots all point at the case file trades one of them for a parrot whose slip breaks an article
 // already in the rulebook that day (the early-article parrots E1-E8 mostly; day 2 has none to break)
-const ppRuleSlip=(q,d)=>{const s=SLIP_OF.get(q);return!!s&&s.to.some(t=>/^r\d$/.test(t)&&+t.slice(1)<=rulesFor(d))};
+// (article 2 does not count: it is "Check every name, place, number and time against the CASE FILE", the case file's own rule.
+// No parrot linked to it until 216, 225 and 228 came to the playground (owner's ask, 12 Dec 2026), and 225, the only tier-1
+// one, was then traded onto day 1 of nearly every shift)
+const ppRuleSlip=(q,d)=>{const s=SLIP_OF.get(q);return!!s&&s.to.some(t=>/^r\d$/.test(t)&&t!=='r2'&&+t.slice(1)<=rulesFor(d))};
 function ppRuleLink(){for(const d of PROOF){const ms=[queue[d-1],queue2[d-1],...(PP_MORE[d]||[])].filter(m=>m&&m.src&&!m.real&&!m.gv&&!m.ev);
     if(!ms.length||ms.some(m=>ppRuleSlip(m.src,d)))continue;
     const S=new Set([...queue,...queue2,...Object.values(PP_MORE).flat()].filter(m=>m&&m.src).map(m=>m.src)),m0=ms.find(m=>!isDT(m.src))||ms[0];
@@ -8867,14 +8888,14 @@ function ppPosterRow(){if(!PROOF.size&&!PEN.proved)return null;const s=TXT[lang]
 // ---------- looks ----------
 {const st=document.createElement('style');st.textContent=`
 .pp-pen{pointer-events:auto;position:absolute;right:14px;bottom:10px;z-index:4;display:flex;align-items:center;gap:8px;padding:6px 10px 6px 4px;min-height:44px;background:transparent;border:2px solid transparent;cursor:pointer;color:#efe5c8}
-.pp-pen .pp-art{width:calc(256px*var(--pl,1));height:24px;filter:drop-shadow(3px 4px 0 rgba(0,0,0,.45));transition:transform .15s steps(2)}
+.pp-pen .pp-art{width:calc(2px*var(--pw,128));height:24px;image-rendering:pixelated;filter:drop-shadow(3px 4px 0 rgba(0,0,0,.45));transition:transform .15s steps(2)}
 .pp-pen.up .pp-art{transform:translate(-8px,-10px) rotate(-10deg);filter:drop-shadow(6px 12px 0 rgba(0,0,0,.35))}
 
 .pp-pen.broken .pp-lead{display:none}.pp-pen.done{opacity:.55}.pp-pen:disabled{cursor:default}
 .pp-pen:focus-visible{outline:3px solid #e9b24a;outline-offset:2px}
 .pp-pips{display:flex;gap:4px}.pp-pips i{display:block;width:12px;height:5px;background:#2a2219;border:1px solid #090c10}.pp-pips i.on{background:#e9b24a}
 .pp-pen kbd{font-family:"VT323",monospace;font-size:15px;opacity:.65}
-@media (max-width:879px){.pp-pen kbd{display:none}.pp-pen{right:8px;bottom:6px}.pp-pen .pp-art{width:calc(192px*var(--pl,1));height:18px}.pp-shav{right:12px;bottom:16px;width:100px;height:30px}}
+@media (max-width:879px){.pp-pen kbd{display:none}.pp-pen{right:8px;bottom:6px}.pp-pen .pp-art{width:calc(2px*var(--pw,128));height:24px}.pp-shav{right:12px;bottom:16px;width:100px;height:30px}}
 .pp-shav{position:absolute;right:26px;bottom:26px;z-index:3;width:120px;height:36px;image-rendering:pixelated;pointer-events:none;filter:drop-shadow(2px 3px 0 rgba(0,0,0,.4))}
 body.away .pp-shav,body.inbed .pp-shav,body.devclean .pp-shav,.ui.has-card .pp-shav{visibility:hidden}
 .card .tell .pp-cw{display:inline-block;margin:0 6px 0 2px;padding:0 7px;border:2.5px solid rgba(176,38,28,.9);border-radius:50%;color:#b0261c;transform:rotate(-2deg)}
@@ -11482,6 +11503,80 @@ async function spS3(pre){const my=SEQ;let c=pre;if(!c){showCard('sp3');announce(
   SP.card={lines:[spL(l)],then:()=>afterDay()};showCard('sp');announce(spL(l))}
 // S4 pinned: the next parrot whose slip is the quota's (the case file's Quota row) is read with the fuse standing
 const spPinFor=m=>{if(!SP.pin||SP.pinUsed||!m||m.real||m.ev||m.gv)return false;const s=SLIP_OF.get(m.src||m);return !!s&&s.to.includes('f4')};
+'use strict';
+// ---------- telegrams 200-229 in the playground's shifts (owner, 12 Dec 2026: "quick update with new pencil and new telegrams
+// for playground"). The Narrative Writer's text with the Lore Keeper's fixes, word for word as the Story has them (Lore Bible,
+// "Telegrams 200-208", "210-218" and "219-229"; tests/lore/tg200.json, tg210.json, tg219.json). The Lore Bible marks only 212
+// and 217 the Story's; the others it leaves open, and the Builder takes the twenty that need nothing the playground lacks.
+// Left out: 202 (Sasha of Kazan: his row here has no home town), 204 (the date slip: Story's article 10), 205 ("nothing reaches
+// ARKTIKA-7 before the Krasin": here the ration plane comes, #187), 207 and 212 (the Family page), 217 (the Story's) ----------
+// Deal rules (p6's buildQueue: tier, art, keys):
+//   201 and 223 name the doctor and Burin, so they wait for their Staff rows like 123 and 125 and are offered once each (p5y's
+//     cfDeal, wrapped below); never on Training (cfDeal's rule);
+//   206, 210, 213, 226, 227 are proved by looking round the room or out of the window: article 4, and only with the 3D room;
+//   200 article 6 (in "habit"), 208 article 8 and never in a shift with the other "please" parrot, #71 (a shared key), 213
+//     never with 180, the palms, and 216 never with 228 (both the radio window's hour);
+//   218 (article 5's loop) has no slip here, so it never comes on a pencil day (the Lore Keeper's rule)
+// The Story's own rules for these (days, the evening report) are the full game's, in p8tg200, p8tg210, p8tg219
+const TG_P200=[
+ {n:201,tier:2,real:1,pair:null,grp:null,needs:['doc'],m:["Dr. Zhaubaev reports the station healthy. The commissar's cough is noted.","Доктор Жаубаев докладывает: на станции все здоровы. Кашель комиссара взят на заметку."],
+  why:["The doctor is Zhaubaev. Cold, not wrong.","Врач — Жаубаев. Холодно, но верно."]},
+ {n:223,tier:1,real:1,pair:null,grp:null,needs:['drill','doc'],m:["Burin. Medical check overdue. Report to the doctor.","Бурин. Медосмотр просрочен. Явиться к врачу."],
+  why:["Burin is your driller. Nothing wrong.","Бурин — ваш буровой мастер. Ошибок нет."]},
+ {n:211,tier:2,real:1,pair:null,grp:null,m:["Institute will receive the core boxes with the Krasin. Mark each box: station, depth, date.","Ящики кернов Институт получит с «Красиным». На каждом ящике: станция, глубина, дата."]},
+ {n:214,tier:2,real:1,pair:null,grp:null,m:["No transmissions between 0100 and 0400. The Dikson channel is reserved.","С 01:00 до 04:00 в эфир не выходить. Канал Диксона занят."]},
+ {n:215,tier:1,real:1,pair:null,grp:null,m:["Count the coal in the coal box and report by evening.","Пересчитайте уголь в угольном ящике и доложите к вечеру."]},
+ {n:219,tier:1,real:1,pair:null,grp:null,m:["ARKTIKA-7. Core count received. Next count 0600 tomorrow.","АРКТИКА-7. Число кернов принято. Следующее — завтра в 06:00."],
+  why:["Replies go at 06:00. Cold, not wrong.","Ответ — в 06:00. Холодно, но верно."]},
+ {n:222,tier:2,real:1,pair:null,grp:null,m:["The Committee congratulates the collective of ARKTIKA-7 on fulfilling the plan for the third quarter and calls on it to finish the year with new labour successes.","Комитет поздравляет коллектив АРКТИКИ-7 с выполнением плана третьего квартала и призывает завершить год новыми трудовыми успехами."],
+  why:["Pompous, but nothing in it is wrong.","Высокопарно, но ошибок нет."]},
+ {n:224,tier:1,real:1,pair:null,grp:null,m:["Icebreaker Krasin proceeding on schedule. No change.","Ледокол «Красин» идёт по графику. Изменений нет."],
+  why:["The Krasin is your icebreaker. Cold, not wrong.","«Красин» — ваш ледокол. Холодно, но верно."]},
+ {n:229,tier:1,real:1,pair:null,grp:null,m:["Save teleprinter paper. New rolls come with the Krasin.","Бумагу для телетайпа экономить. Новые рулоны — с «Красиным»."],
+  why:["The Krasin brings supplies. Cold, not wrong.","«Красин» везёт снабжение. Холодно, но верно."]},
+ {n:200,tier:1,real:0,pair:null,grp:"habit",art:6,m:["Report your weight to the doctor in pounds.","Сообщите врачу свой вес в фунтах."],
+  tell:["Soviet scales weigh in kilograms.","Советские весы — в килограммах."]},
+ {n:206,tier:2,real:0,pair:null,grp:null,art:4,room:1,m:["Light the gas stove in the morning, not the coal.","Утром зажигайте газовую плиту, а не уголь."],
+  tell:["Your stove burns coal. Look.","Ваша печь топится углём. Посмотрите."]},
+ {n:208,tier:3,real:0,pair:null,grp:null,art:8,keys:['please'],m:["Please send the core count at 0600.","Пожалуйста, сообщите число кернов в 06:00."],
+  tell:["Moscow never says please.","Москва никогда не говорит «пожалуйста»."]},
+ {n:210,tier:1,real:0,pair:null,grp:null,art:4,room:1,m:["Take the survey photographs at noon, while the sun is up.","Снимки участка делайте в полдень, пока светит солнце."],
+  tell:["It's polar night. Look out of the window.","Полярная ночь. Посмотрите в окно."]},
+ {n:213,tier:1,real:0,pair:null,grp:null,art:4,room:1,keys:['palms'],m:["Clear the snow from the birches by the window.","Очистите от снега берёзы у окна."],
+  tell:["Nothing grows here. Only ice outside.","Здесь ничего не растёт. За окном только лёд."]},
+ {n:216,tier:2,real:0,pair:null,grp:null,art:2,keys:['rw0700'],m:["Send Form 7 at 0900 as usual.","Форму 7 передавать, как обычно, в 09:00."],
+  tell:["The radio window is 06:00. See the Station page.","Радиоокно — в 06:00. Смотрите страницу «Станция»."]},
+ {n:218,tier:2,real:0,pair:null,grp:null,art:5,m:["Count the cores. Repeat: count the cores. Repeat: count the","Пересчитайте керны. Повторяю: пересчитайте керны. Повторяю: пересчитайте"],
+  tell:["It repeats itself and breaks off.","Повторяется и обрывается."]},
+ {n:225,tier:1,real:0,pair:null,grp:null,art:2,m:["The Committee thinks warmly of all seven of you, standing watch through the long polar night.","Комитет с теплом думает о всех семерых из вас, несущих вахту долгой полярной ночью."],
+  tell:["There are six on the station. See the Station page.","На станции шестеро. Смотрите страницу «Станция»."]},
+ {n:226,tier:1,real:0,pair:null,grp:null,art:4,room:1,m:["We do hope the rain has finally stopped for you.","Надеемся, что дождь у вас наконец прекратился."],
+  tell:["Look out of the window: snow and ice.","Посмотрите в окно: снег и лёд."]},
+ {n:227,tier:2,real:0,pair:null,grp:null,art:4,room:1,m:["Do watch our evening programme on your television tonight. It was made with you in mind.","Посмотрите сегодня нашу вечернюю передачу по телевизору — она сделана с мыслью о вас."],
+  tell:["There's no television at the station, only the radio.","Телевизора на станции нет, только радио."]},
+ {n:228,tier:2,real:0,pair:null,grp:null,art:2,keys:['rw0700'],m:["We look forward to your report at 0700, when Moscow wakes with its morning tea.","Ждём ваш рапорт в 07:00, когда Москва просыпается за утренним чаем."],
+  tell:["The radio window is 06:00. See the Station page.","Радиоокно — 06:00. Смотрите страницу «Станция»."]}];
+{[
+ {"n":"200","key":"Report your weight to the doctor in pounds.","en":["pounds"],"ru":["в фунтах"],"to":["r6"]},
+ {"n":"206","key":"Light the gas stove in the morning, not the coal","en":["gas stove"],"ru":["газовую плиту"],"to":["r4"]},
+ {"n":"208","key":"Please send the core count at 0600.","en":["Please"],"ru":["Пожалуйста"],"to":["r8"]},
+ {"n":"210","key":"Take the survey photographs at noon, while the","en":["while the sun is up"],"ru":["пока светит солнце"],"to":["r4"]},
+ {"n":"213","key":"Clear the snow from the birches by the window.","en":["birches"],"ru":["берёзы"],"to":["r4"]},
+ {"n":"216","key":"Send Form 7 at 0900 as usual.","en":["0900"],"ru":["09:00"],"to":["f6","r2"]},
+ {"n":"225","key":"The Committee thinks warmly of all seven of you","en":["all seven of you"],"ru":["о всех семерых из вас"],"to":["f3","r2"]},
+ {"n":"226","key":"We do hope the rain has finally stopped for you","en":["the rain"],"ru":["дождь"],"to":["r4"]},
+ {"n":"227","key":"Do watch our evening programme on your televisi","en":["on your television"],"ru":["по телевизору"],"to":["r4"]},
+ {"n":"228","key":"We look forward to your report at 0700, when M","en":["0700"],"ru":["07:00"],"to":["f6","r2"]}].forEach(s=>{const p=TG_P200.find(p=>p.m[0].startsWith(s.key));SLIPS.push(s);if(p)SLIP_OF.set(p,s)})}
+// the never-together keys this batch shares with older telegrams: #71 (please) and #180 (the palms)
+{const p71=POOL.find(p=>!p.real&&p.after8&&/Please be on time/.test(p.m[0]));if(p71)p71.keys=[...(p71.keys||[]),'please']}
+{const p180=POOL.find(p=>!p.real&&/Water the palm trees/.test(p.m[0]));if(p180)p180.keys=[...(p180.keys||[]),'palms']}
+POOL.push(...TG_P200.filter(p=>!p.needs&&(has3D||!p.room)));
+// 201 and 223: offered once each in a shift, the morning their rows are all there, in a plain telegram's place of their kind
+// (cfSlot), as 123 and 125 are. The Story deals its own (p8's lsFits asks needs)
+{const f=cfDeal;cfDeal=function(){const r=f.apply(this,arguments);if(lvl()==='easy'||(typeof stOn==='function'&&stOn()))return r;
+  for(const p of TG_P200.filter(p=>p.needs)){if(CF.dealtOnce.has(p)||!p.needs.every(k=>CF.met.has(k)))continue;CF.dealtOnce.add(p);
+    if(Math.random()<.6){const j=cfSlot(!!p.real);if(j!==undefined)queue[j]=mk(p)}}
+  return r}}
 // ---------- weather telegrams 142-149 (Lore Bible, Held back, approved 18 Nov 2026; owner's ask and go, Writer's text; v0.5.1) ----------
 // The window is the evidence: each day has its own weather and the Window button shows it. Four real (142-145), four parrot
 // (146-149), word for word. Owner, 18 Nov 2026: in today's shifts a real telegram may state the local weather. Deal rules:
